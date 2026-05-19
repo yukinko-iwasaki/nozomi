@@ -1,0 +1,18 @@
+[project]
+name = "data-integrity"
+version = "0.1.0"
+description = "Hash a data folder and bind the result to a third-party timestamp, so reviewers can verify the data has not changed since collection."
+requires-python = ">=3.9"
+dependencies = [
+    "opentimestamps-client>=0.7.0",
+]
+
+[project.scripts]
+data-integrity = "data_integrity.cli:main"
+
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["data_integrity*"]

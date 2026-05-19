@@ -6,6 +6,14 @@
 /.pnp
 .pnp.js
 
+# Python (data-integrity CLI)
+/cli/.venv
+/cli/build
+/cli/dist
+/cli/*.egg-info
+/cli/**/__pycache__
+/cli/**/*.pyc
+
 # testing
 /coverage
 

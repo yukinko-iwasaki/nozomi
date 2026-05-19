@@ -122,19 +122,35 @@ def cmd_upgrade(args: argparse.Namespace) -> None:
         print(msg)
 
 
+def _load_for_compare(arg: str) -> dict:
+    """Resolve a positional `compare` argument to a manifest dict.
+
+    - If it points to a directory, hash the directory on the fly (no need to
+      have run `init` there first).
+    - Otherwise treat it as a manifest JSON file.
+    """
+    p = Path(arg)
+    if p.is_dir():
+        print(f"Hashing {p}...", file=sys.stderr)
+        return M.build_manifest(p)
+    if not p.exists():
+        _die(f"No such path: {p}")
+    return json.loads(p.read_bytes())
+
+
 def cmd_compare(args: argparse.Namespace) -> None:
-    m1 = json.loads(Path(args.manifest1).read_bytes())
-    m2 = json.loads(Path(args.manifest2).read_bytes())
+    m1 = _load_for_compare(args.path1)
+    m2 = _load_for_compare(args.path2)
     diffs = M.diff_manifests(m1, m2)
     if not diffs:
-        print(f"Manifests are identical ({m1['fileCount']} file(s)).")
+        print(f"Match: {m1['fileCount']} file(s) identical between {args.path1} and {args.path2}.")
         return
-    print(f"Manifests differ ({len(diffs)} difference(s)):")
+    print(f"Differ ({len(diffs)} difference(s)) between {args.path1} and {args.path2}:")
     for d in diffs:
         if d["kind"] == "added":
-            print(f"  ONLY IN {args.manifest2}: {d['path']}")
+            print(f"  ONLY IN {args.path2}: {d['path']}")
         elif d["kind"] == "removed":
-            print(f"  ONLY IN {args.manifest1}: {d['path']}")
+            print(f"  ONLY IN {args.path1}: {d['path']}")
         else:
             print(f"  DIFFERENT: {d['path']}")
     sys.exit(1)
@@ -174,9 +190,16 @@ def _build_parser() -> argparse.ArgumentParser:
     pu.add_argument("dir", nargs="?", default=".")
     pu.set_defaults(func=cmd_upgrade)
 
-    pc = sub.add_parser("compare", help="Compare two manifest files file-by-file.")
-    pc.add_argument("manifest1")
-    pc.add_argument("manifest2")
+    pc = sub.add_parser(
+        "compare",
+        help="Compare two data folders or two manifest files (any combination).",
+        description=(
+            "Compare two locations file-by-file. Each argument can be either a data "
+            "folder (which gets hashed on the fly) or a manifest JSON file."
+        ),
+    )
+    pc.add_argument("path1", help="Folder or manifest.json")
+    pc.add_argument("path2", help="Folder or manifest.json")
     pc.set_defaults(func=cmd_compare)
 
     return p

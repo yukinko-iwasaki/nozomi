@@ -74,7 +74,7 @@ class InitVerifyTests(unittest.TestCase):
 
 
 class CompareTests(unittest.TestCase):
-    def test_identical_and_divergent(self):
+    def test_manifest_to_manifest_identical_and_divergent(self):
         with tempfile.TemporaryDirectory() as a_dir, tempfile.TemporaryDirectory() as b_dir:
             a, b = Path(a_dir), Path(b_dir)
             (a / "f.txt").write_bytes(b"same")
@@ -85,8 +85,8 @@ class CompareTests(unittest.TestCase):
             m1 = a / ".integrity" / "manifest.json"
             m2 = b / ".integrity" / "manifest.json"
             r = run("compare", str(m1), str(m2))
-            self.assertEqual(r.returncode, 0)
-            self.assertIn("identical", r.stdout)
+            self.assertEqual(r.returncode, 0, msg=r.stderr)
+            self.assertIn("Match", r.stdout)
 
             (b / "f.txt").write_bytes(b"different")
             self.assertEqual(
@@ -96,6 +96,62 @@ class CompareTests(unittest.TestCase):
             self.assertEqual(r.returncode, 1)
             self.assertIn("DIFFERENT", r.stdout)
             self.assertIn("f.txt", r.stdout)
+
+    def test_folder_to_folder_identical(self):
+        with tempfile.TemporaryDirectory() as a_dir, tempfile.TemporaryDirectory() as b_dir:
+            a, b = Path(a_dir), Path(b_dir)
+            (a / "f.txt").write_bytes(b"same")
+            (a / "sub").mkdir()
+            (a / "sub" / "g.txt").write_bytes(b"nested")
+            (b / "f.txt").write_bytes(b"same")
+            (b / "sub").mkdir()
+            (b / "sub" / "g.txt").write_bytes(b"nested")
+
+            r = run("compare", str(a), str(b))
+            self.assertEqual(r.returncode, 0, msg=r.stderr)
+            self.assertIn("Match", r.stdout)
+            self.assertIn("2 file", r.stdout)
+
+    def test_folder_to_folder_reports_all_change_kinds(self):
+        with tempfile.TemporaryDirectory() as a_dir, tempfile.TemporaryDirectory() as b_dir:
+            a, b = Path(a_dir), Path(b_dir)
+            (a / "same.txt").write_bytes(b"x")
+            (a / "modified.txt").write_bytes(b"original")
+            (a / "only-in-a.txt").write_bytes(b"a")
+            (b / "same.txt").write_bytes(b"x")
+            (b / "modified.txt").write_bytes(b"changed")
+            (b / "only-in-b.txt").write_bytes(b"b")
+
+            r = run("compare", str(a), str(b))
+            self.assertEqual(r.returncode, 1)
+            self.assertIn("DIFFERENT", r.stdout)
+            self.assertIn("modified.txt", r.stdout)
+            self.assertIn("only-in-a.txt", r.stdout)
+            self.assertIn("only-in-b.txt", r.stdout)
+
+    def test_folder_to_manifest_mixed(self):
+        with tempfile.TemporaryDirectory() as a_dir, tempfile.TemporaryDirectory() as b_dir:
+            a, b = Path(a_dir), Path(b_dir)
+            (a / "f.txt").write_bytes(b"data")
+            (b / "f.txt").write_bytes(b"data")
+            # Only initialize one side; reviewer compares their unhashed folder
+            # against the researcher's signed manifest.
+            self.assertEqual(run("init", str(a), "--no-timestamp").returncode, 0)
+            manifest = a / ".integrity" / "manifest.json"
+
+            r = run("compare", str(b), str(manifest))
+            self.assertEqual(r.returncode, 0, msg=r.stderr)
+            self.assertIn("Match", r.stdout)
+
+            (b / "f.txt").write_bytes(b"tampered")
+            r = run("compare", str(b), str(manifest))
+            self.assertEqual(r.returncode, 1)
+            self.assertIn("DIFFERENT", r.stdout)
+
+    def test_nonexistent_path_errors(self):
+        r = run("compare", "/no/such/path", "/also/no")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("No such path", r.stderr)
 
 
 class HelpAndErrorsTests(unittest.TestCase):

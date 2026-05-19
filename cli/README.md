@@ -24,8 +24,20 @@ run `data-integrity verify` to confirm:
   retroactively faked.
 
 A reviewer with their own copy of the data can also run
-`data-integrity compare manifest1.json manifest2.json` to confirm their
-copy matches.
+`data-integrity compare` to confirm their copy matches. The two arguments
+can each be either a data folder or a manifest file:
+
+```sh
+# Folder vs folder (hashes both on the fly — neither needs `init` first)
+data-integrity compare ~/their-copy ~/your-copy
+
+# Folder vs the researcher's signed manifest
+data-integrity compare ~/their-copy ~/your-copy/.integrity/manifest.json
+
+# Manifest vs manifest (no re-hashing — fast)
+data-integrity compare ~/their-copy/.integrity/manifest.json \
+                       ~/your-copy/.integrity/manifest.json
+```
 
 ## Why timestamping matters
 
@@ -70,9 +82,8 @@ data-integrity upgrade ~/experiments/2026-04-trial-7
 data-integrity verify ~/experiments/2026-04-trial-7
 
 # Reviewer compares their copy of the data against yours
-data-integrity compare \
-  ~/their-copy/.integrity/manifest.json \
-  ~/your-copy/.integrity/manifest.json
+# (each arg can be a folder or a manifest.json — any combination works)
+data-integrity compare ~/their-copy ~/your-copy/.integrity/manifest.json
 ```
 
 You can also run without installing: `python -m data_integrity <args>`.
@@ -85,7 +96,9 @@ You can also run without installing: `python -m data_integrity <args>`.
 - `verify [DIR]` — `--no-timestamp` to skip OTS verification.
 - `upgrade [DIR]` — re-asks calendars to upgrade the pending proof. Safe
   to re-run.
-- `compare M1 M2` — exit 0 if identical, 1 if any difference.
+- `compare PATH1 PATH2` — compare two locations file-by-file. Each path
+  may be a data folder (hashed on the fly) or a manifest JSON file. Exit
+  0 if identical, 1 if any difference.
 
 ## What gets stored
 
